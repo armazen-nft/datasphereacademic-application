@@ -1,11 +1,13 @@
 # Arquitetura Técnica — Datasphere Academic
 
+> **Estado — 29/12/2026:** desenho arquitetural de um protótipo, sem homologação. A presença de módulos não comprova a operação ponta a ponta, nem segurança, interoperabilidade ou governança implementada. Consulte o [README](../README.md).
+
 ## Visão Geral
 
 O Datasphere Academic adota uma arquitetura modular com frontend web, backend HTTP e camada de persistência desacoplada.
 
 ```text
-Frontend (React/Next + TS)
+Frontend (React/Vite + TS)
         │
         ▼
 Backend API (Node.js/Express + TS)
@@ -14,12 +16,12 @@ Backend API (Node.js/Express + TS)
         └── Redis (cache/coordenação)
 ```
 
-## Componentes atuais
+## Componentes e responsabilidades declarados
 
 ### Frontend
-- Aplicação React/Next.js com TypeScript.
+- Aplicação React com Vite e TypeScript no frontend principal (`package.json`).
 - UI baseada em Tailwind e componentes reutilizáveis.
-- Rotas para feed, busca, submissão e autenticação.
+- Interfaces para feed, busca e submissão; autenticação e autorização ponta a ponta ainda exigem validação.
 
 ### Backend
 - API em Node.js/Express.
@@ -38,7 +40,7 @@ Backend API (Node.js/Express + TS)
 
 ## Extensão Estratégica: Lua no contexto SBL
 
-A proposta de integrar Lua é compatível com os princípios SBL (soberania, leveza e interoperabilidade) e pode ser adicionada sem ruptura arquitetural.
+A integração de Lua é proposta e depende de testes de compatibilidade, segurança e custo; não se afirma ausência de ruptura.
 
 ### Onde Lua entra
 
