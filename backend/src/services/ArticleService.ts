@@ -54,12 +54,12 @@ export class ArticleService {
       const article = new Article({
         id: articleId,
         ...articleData,
-        status: 'submitted',
+        status: 'draft',
         version: 1,
         versions: [{
           version: 1,
           content: articleData.content,
-          changes: 'Initial submission',
+          changes: 'Initial draft',
           createdAt: new Date(),
           createdBy: articleData.authorId
         }],
@@ -115,10 +115,10 @@ export class ArticleService {
       'aiProfile.canPublish': true 
     }).limit(5);
 
+    // Local heuristic reviewers do not establish independent scientific review.
+    // Do not invent participants or their track records when the pool is small.
     if (aiValidators.length < 3) {
-      // Not enough AI validators, use system AI
-      const systemValidators = await this.createSystemValidators(3 - aiValidators.length);
-      aiValidators.push(...systemValidators);
+      return;
     }
 
     // Get existing articles for originality check
@@ -136,71 +136,20 @@ export class ArticleService {
       existingContents
     );
 
-    // Save validations
-    article.validations.push(...consensus.validations);
-    article.completedValidations = consensus.validations.length;
-
-    // Update quality scores
+    // The same heuristic routine is not an independent scientific decision.
+    // Preserve its measurements as provisional signals, not approval or rejection.
+    article.validations.push(...consensus.validations.map(validation => ({
+      ...validation,
+      result: 'pending' as const,
+      comments: 'Automated heuristic; not independent scientific review. ' + (validation.comments ?? '')
+    })));
+    article.completedValidations = 0;
     article.qualityScores = this.aiValidator.calculateQualityScores(
       article.toJSON() as IArticle
     );
-
-    // Determine final status
-    if (consensus.consensus === 'approved' && consensus.confidence >= 70) {
-      article.status = 'approved';
-    } else if (consensus.consensus === 'rejected') {
-      article.status = 'rejected';
-    } else {
-      article.status = 'revision_required';
-    }
-
+    article.status = 'under_review';
     await article.save();
-
-    // Update validators' reputation
-    for (let i = 0; i < aiValidators.length; i++) {
-      const validator = aiValidators[i];
-      const validation = consensus.validations[i];
-      const finalDecision = article.status === 'approved' ? 'approved' : 'rejected';
-      
-      const updatedValidator = this.meritocracyEngine.updateAfterValidation(
-        validator.toJSON(),
-        validation,
-        finalDecision
-      );
-      
-      await User.updateOne({ id: validator.id }, updatedValidator);
-    }
-  }
-
-  /**
-   * Create system AI validators
-   */
-  private async createSystemValidators(count: number): Promise<any[]> {
-    const validators = [];
-    
-    for (let i = 0; i < count; i++) {
-      const systemAI = new User({
-        id: `sys_ai_${Date.now()}_${i}`,
-        type: 'ai',
-        name: `System Validator ${i + 1}`,
-        aiProfile: this.meritocracyEngine.initializeAiProfile('system-v1', ['general']),
-        reputation: {
-          score: 500,
-          level: 'expert',
-          validationsCompleted: 100,
-          validationsApproved: 95,
-          articlesSubmitted: 0,
-          articlesPublished: 0,
-          citationsReceived: 0,
-          impactFactor: 0
-        }
-      });
-      
-      await systemAI.save();
-      validators.push(systemAI);
-    }
-    
-    return validators;
+    // Do not update reviewer reputation from agreement with a heuristic.
   }
 
   /**
@@ -395,3 +344,4 @@ export class ArticleService {
 }
 
 export default ArticleService;
+
